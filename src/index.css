@@ -3,10 +3,15 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color: #211f1c; background: #fbf5ea; font-synthesis: none; }
+:root { color: #211f1c; background: #fbf5ea; color-scheme: light; font-synthesis: none; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; min-width: 320px; min-height: 100vh; background: #fbf5ea; }
+
+/* 深色主题基础色：与 Tailwind night-950 / warm 色板保持一致 */
+html.dark { color-scheme: dark; color: #fbf5ea; background: #121110; }
+html.dark body { background: #121110; }
+html.dark ::selection { background: #7a2f26; color: #fffdf8; }
 button, input { font: inherit; }
 ::selection { background: #ffddd8; color: #a9231a; }
 
@@ -35,6 +40,9 @@ html * {
   .paper-noise {
     background-image: radial-gradient(rgba(170, 110, 60, .08) .7px, transparent .7px);
     background-size: 12px 12px;
+  }
+  html.dark .paper-noise {
+    background-image: radial-gradient(rgba(245, 184, 63, .05) .7px, transparent .7px);
   }
   .scrollbar-none::-webkit-scrollbar { display: none; }
 }

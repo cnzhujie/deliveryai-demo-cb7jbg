@@ -3,11 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fbf5ea" />
     <meta name="description" content="沸点火锅点单与门店履约概念演示，非官方产品" />
     <title>沸点 · 火锅点单概念演示</title>
     <script>
       (function () {
+        // React 挂载前预应用已保存的主题，避免深色用户刷新时闪白
+        try {
+          var theme = localStorage.getItem('theme');
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#121110');
+          }
+        } catch (e) {
+          // localStorage 不可用时保持默认浅色
+        }
         // 同步设置初始语言到 html lang 属性
         try {
           var lang = localStorage.getItem('i18nextLng');

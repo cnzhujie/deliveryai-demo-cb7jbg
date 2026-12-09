@@ -14,7 +14,7 @@
 - 呼叫加汤、饮料、餐具和结账服务
 - 模拟菜品售罄、服务响应及履约状态
 - 模拟结账和支付成功流程
-- 支持中英文切换和老人模式
+- 支持中英文切换、老人模式与暗黑模式（浅色/深色主题切换，选择本地持久化）
 
 ## 技术栈
 
@@ -24,7 +24,8 @@
 - Tailwind CSS
 - Radix UI
 - i18next
-- Playwright
+- Vitest（单元测试）
+- Playwright（端到端测试）
 
 ## 环境要求
 
@@ -55,6 +56,9 @@ npm run dev
 
 # 执行代码检查
 npm run lint
+
+# 执行单元测试
+npm test
 
 # 构建生产版本
 npm run build
