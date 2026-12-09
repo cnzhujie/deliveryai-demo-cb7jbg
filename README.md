@@ -24,7 +24,8 @@
 - Tailwind CSS
 - Radix UI
 - i18next
-- Playwright
+- Vitest（单元测试）
+- Playwright（端到端测试）
 
 ## 环境要求
 
@@ -55,6 +56,9 @@ npm run dev
 
 # 执行代码检查
 npm run lint
+
+# 执行单元测试
+npm test
 
 # 构建生产版本
 npm run build

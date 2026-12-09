@@ -36,7 +36,7 @@ export function useTheme() {
   return { theme, toggle }
 }
 
-function getInitialTheme(): Theme {
+export function getInitialTheme(): Theme {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored === 'dark') return 'dark'
