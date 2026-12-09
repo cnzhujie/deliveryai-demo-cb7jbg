@@ -25,13 +25,15 @@ src/
 ├── state/orderReducer.ts  # 订单/购物车/服务/售罄/支付 reducer
 ├── data/menu.ts           # 菜品/分类/桌台静态数据
 ├── hooks/useElderlyMode.ts# 老人模式：localStorage + html.elderly
+├── hooks/useTheme.ts      # 主题：localStorage + html.dark + color-scheme/theme-color
 ├── hooks/useViewRoute.ts  # 视图 ↔ URL hash 双向同步（含深链接/非法地址纠正）
 ├── lib/utils.ts           # cn（类名合并）、money（¥ 格式化）
-├── components/            # 页面组件（HomeView/WelcomeView/MenuView/OrderView/CheckoutView 对应各视图）；通用件在 components/ui/（button、dialog）
+├── components/            # 页面组件（HomeView/WelcomeView/MenuView/OrderView/CheckoutView 对应各视图）；通用件在 components/ui/（button、dialog）；ThemeToggle 为主题切换按钮
 └── assets/                # hotpot/broth/beef/vegetables 图片
 e2e/super-spicy.spec.ts    # 超级辣风险提示 E2E 验收
 e2e/view-routing.spec.ts   # 视图 URL hash 路由 E2E 验收
-index.html                 # 入口，含初始化语言的内联脚本
+e2e/dark-mode.spec.ts      # 暗黑模式（切换/持久化/可读性/跨视图）E2E 验收
+index.html                 # 入口，含初始化语言与主题的内联脚本（防深色首屏闪白）
 tailwind.config.js         # 自定义色板；vite.config.ts 配 base './' 与 @ 别名
 playwright.config.ts       # E2E 配置
 ```
@@ -42,6 +44,8 @@ playwright.config.ts       # E2E 配置
 
 颜色类名直接硬编码在 JSX（如 `bg-rice-100`、`text-charcoal-900`、`border-charcoal-900/5`），不用 CSS 变量或语义 token 层，新组件沿用此模式。
 
+主题使用 Tailwind `darkMode: 'class'`：`<html class="dark">` 由 `useTheme` / `index.html` 内联脚本维护。**新增或修改颜色类名时必须同时提供 `dark:` 变体**（如 `bg-white dark:bg-night-800`、`text-charcoal-900 dark:text-rice-50`），保证深色主题下可读；图片上的渐变遮罩与图片上的半透明白浮层保持原样。
+
 `tailwind.config.js` 的自定义色板：
 
 | 色系 | 色阶 | 用途 |
@@ -49,17 +53,19 @@ playwright.config.ts       # E2E 配置
 | rice | 50 `#fffdf8` / 100 `#fbf5ea` / 200 `#f3e6d0` | 背景、卡片、次级面板 |
 | charcoal | 500 `#5f5b55` / 700 `#34312d` / 900 `#211f1c` | 文字、深色背景 |
 | chili | 50 `#fff1ef` / 100 `#ffddd8` / 500 `#e13b2b` / 600 `#c92f21` / 700 `#a9231a` | 按钮、强调、徽章 |
-| amber | 100 `#fff2c7` / 400 `#f5b83f` / 500 `#e69b18` | 徽章、进度色 |
+| amber | 100 `#fff2c7` / 300 `#f8cd77` / 400 `#f5b83f` / 500 `#e69b18` | 徽章、进度色 |
+| night | 500 `#554c42` / 600 `#3a342e` / 700 `#272320` / 800 `#1e1b18` / 900 `#171513` / 950 `#121110` | 深色主题的描边、控件、卡片、弹层、页面底色 |
+| warm | 300 `#c9c0b2` / 400 `#a89f92` | 深色主题的次级文字 |
 
-当前为单一浅色主题，Tailwind 未配置 `darkMode`，组件中没有 `dark:` 变体。全局颜色/字号变化有 250ms 过渡（`src/index.css`），老人模式切换无需额外动画。
+深色主题关键约定：页面底色 `night-950`、卡片 `night-800`、弹层 `night-900`、输入/次级控件 `night-700`；强调文字用 `chili-300`，实底主按钮用 `chili-600`（`chili-500` 作深色文字或按钮底色不满足 WCAG AA）；无 border 的卡片补 `dark:ring-1 dark:ring-night-600` 保持边界。Tailwind 已配置 `darkMode: 'class'`。全局颜色/字号变化有 250ms 过渡（`src/index.css`），主题与老人模式切换均无需额外动画。
 
 ## 编码约定
 
 - 页面组件放 `src/components/`，通用件放 `src/components/ui/`；弹窗用封装的 `Dialog`，按钮用 CVA `Button`（default/secondary/outline/ghost），图标用 lucide-react 并靠 `currentColor` 继承。
 - 样式只用 Tailwind 类名，不用 CSS Modules / styled-components。
 - 新增 i18n 文案在 `src/i18n.ts` 的 zh/en 两处同步添加，按功能分组（`common.`、`menu.`、`cart.`、`order.` 等）。
-- 新增 `localStorage` 持久化一律 `try/catch` 包裹，不可用时降级内存态；现有 key：`i18nextLng`、`elderly-mode`（`true`/`false`）。
-- 需要在 React 挂载前设置 html 属性/class 时，扩展 `index.html` 的内联脚本。
+- 新增 `localStorage` 持久化一律 `try/catch` 包裹，不可用时降级内存态；现有 key：`i18nextLng`、`elderly-mode`（`true`/`false`）、`theme`（`light`/`dark`，与 `index.html` 内联脚本、`useTheme` 保持一致）。
+- 需要在 React 挂载前设置 html 属性/class 时，扩展 `index.html` 的内联脚本（语言、主题已在此处理）。
 - npm 源默认走 `https://registry.npmmirror.com`（见根目录与 `server/.npmrc`）。
 
 ## 验证命令
