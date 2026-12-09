@@ -12,6 +12,21 @@ async function waitForTransition(page: Page) {
   await page.waitForTimeout(400)
 }
 
+/** 收集页面中面积 ≥ 120x40 的纯白实底元素，用于校验深色下无大面积白块。 */
+async function largeWhiteBlocks(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const hits: string[] = []
+    document.querySelectorAll('*').forEach((element) => {
+      const rect = element.getBoundingClientRect()
+      if (rect.width < 120 || rect.height < 40) return
+      if (getComputedStyle(element).backgroundColor === 'rgb(255, 255, 255)') {
+        hits.push(`${element.tagName}:${element.className}`)
+      }
+    })
+    return hits
+  })
+}
+
 async function gotoDarkHome(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: THEME_DARK_BTN }).click()
@@ -100,6 +115,17 @@ test.describe('暗黑模式 - 主题切换与可读性', () => {
     expect(bodyBg).toBe(DARK_BG)
   })
 
+  test('REQ-002: 深色首帧由内联脚本在 React 挂载前应用（阻断 main.tsx）', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
+    // 阻断 React 入口，页面仅剩 index.html 内联脚本；若 html 仍为深色则证明首帧先于挂载生效
+    await page.route('**/src/main.tsx', (route) => route.abort())
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#121110')
+    const colorScheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)
+    expect(colorScheme).toBe('dark')
+  })
+
   test('REQ-002/REQ-006: 再次切换回浅色，状态与背景完全回退', async ({ page }) => {
     await gotoDarkHome(page)
     await page.getByRole('button', { name: THEME_LIGHT_BTN }).click()
@@ -127,6 +153,7 @@ test.describe('暗黑模式 - 主题切换与可读性', () => {
     await enterMenuDark(page)
     await waitForTransition(page)
     await expect(page.locator('article').first()).toHaveCSS('background-color', CARD_BG)
+    expect(await largeWhiteBlocks(page)).toEqual([])
 
     // 加一道菜并提交，进入订单与结账视图
     await page.locator('article').first().locator('button').last().click()
@@ -139,6 +166,7 @@ test.describe('暗黑模式 - 主题切换与可读性', () => {
       sections.map((section) => getComputedStyle(section).backgroundColor),
     )
     expect(orderCards).toContain(CARD_BG)
+    expect(await largeWhiteBlocks(page)).toEqual([])
 
     await page.getByRole('button', { name: '去结账' }).click()
     await expect(page).toHaveURL(/#\/checkout$/)
@@ -148,17 +176,7 @@ test.describe('暗黑模式 - 主题切换与可读性', () => {
     )
     expect(checkoutCards).toContain(CARD_BG)
 
-    const whiteBlocks = await page.evaluate(() => {
-      const hits: string[] = []
-      document.querySelectorAll('*').forEach((element) => {
-        const rect = element.getBoundingClientRect()
-        if (rect.width < 120 || rect.height < 40) return
-        const bg = getComputedStyle(element).backgroundColor
-        if (bg === 'rgb(255, 255, 255)') hits.push(`${element.tagName}:${element.className}`)
-      })
-      return hits
-    })
-    expect(whiteBlocks).toEqual([])
+    expect(await largeWhiteBlocks(page)).toEqual([])
   })
 
   test('REQ-005: 深色下弹层（服务/演示控制台）使用深色面板', async ({ page }) => {
@@ -175,6 +193,32 @@ test.describe('暗黑模式 - 主题切换与可读性', () => {
     await waitForTransition(page)
     const sectionBg = await page.getByRole('dialog').locator('section').first().evaluate((element) => getComputedStyle(element).backgroundColor)
     expect(sectionBg).toBe(CARD_BG)
+  })
+
+  test('REQ-005: 深色下菜品规格弹窗与购物车 Dialog 使用深色面板', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await enterMenuDark(page)
+
+    // 菜品规格弹窗：面板 night-900，内部详情块 night-700
+    await page.locator('article').first().locator('button').last().click()
+    const specDialog = page.getByRole('dialog')
+    await expect(specDialog).toBeVisible()
+    await expect(specDialog).toHaveCSS('background-color', PANEL_BG)
+    const specDetail = specDialog.locator('div.rounded-2xl.bg-white').first()
+    await expect(specDetail).toBeVisible()
+    await expect(specDetail).toHaveCSS('background-color', 'rgb(39, 35, 32)') // night-700
+    await page.getByRole('button', { name: '加入本桌购物车' }).click()
+    await expect(specDialog).not.toBeVisible()
+
+    // 移动端购物车弹层：面板 night-900，内部购物车卡片 night-800
+    await page.getByRole('button', { name: /查看购物车/ }).click()
+    const cartDialog = page.getByRole('dialog')
+    await expect(cartDialog).toBeVisible()
+    await expect(cartDialog).toHaveCSS('background-color', PANEL_BG)
+    const cartCard = cartDialog.locator('section').first()
+    await expect(cartCard).toBeVisible()
+    await expect(cartCard).toHaveCSS('background-color', CARD_BG)
+    expect(await largeWhiteBlocks(page)).toEqual([])
   })
 
   test('REQ-005: 移动端深色下底部导航为深色半透明', async ({ page }) => {
